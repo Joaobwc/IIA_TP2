@@ -66,17 +66,16 @@ void repara_sol(int a[], int *mat, int *benef, int vert)
 						c++;
 					}
 					//calcular o racio
-					if (c>0)
-					{
-						r= (float)benef[i]/c;
-						if (pior==-1 || r<pior_r || (r== pior_r && benef[i] < benef[pior]))
-						{
-							pior=i;
-							pior_r=r;
-						}
-					}
-
 				}
+			}
+		}
+		if (c>0)
+		{
+			r= (float)benef[i]/c;
+			if (pior==-1 || r<pior_r || (r== pior_r && benef[i] < benef[pior]))
+			{
+				pior=i;
+				pior_r=r;
 			}
 		}
 		//retirar o pior depois e percorrer todos os projetos
