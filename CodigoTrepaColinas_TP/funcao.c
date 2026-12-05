@@ -53,35 +53,32 @@ void repara_sol(int a[], int *mat, int *benef, int vert)
 
 	do
 	{
-		pior = -1;  //não existe projeto com conflito
-		for (i=0; i <vert; i++)
+		pior = -1;    // nao existe projeto com conflito
+		for(i=0; i<vert; i++)
 		{
-			if (a[i]==1)
-			{	//contar conflitos do projeto i
+			if(a[i]==1)
+			{
+				// Conta os conflitos do projeto i
 				c=0;
-				for (j=0; j<vert; j++)
+				for(j=0; j<vert; j++)
 				{
-					if( a[j]==1 && *(mat+i*vert+j)==1)
-					{
+					if(a[j]==1 && *(mat+i*vert+j)==1)
 						c++;
+				}
+				// Calcula o racio do projeto i
+				if(c>0)
+				{
+					r = (float)benef[i]/c;
+					if(pior==-1 || r<pior_r || (r==pior_r && benef[i]<benef[pior]))
+					{
+						pior=i;
+						pior_r=r;
 					}
-					//calcular o racio
 				}
 			}
 		}
-		if (c>0)
-		{
-			r= (float)benef[i]/c;
-			if (pior==-1 || r<pior_r || (r== pior_r && benef[i] < benef[pior]))
-			{
-				pior=i;
-				pior_r=r;
-			}
-		}
-		//retirar o pior depois e percorrer todos os projetos
-		if (pior !=-1)
-		{
+		// Retira o pior, depois de percorrer todos os projetos
+		if(pior != -1)
 			a[pior]=0;
-		}
-	} while (pior !=-1);
+	} while(pior != -1);
 }
