@@ -94,62 +94,70 @@ int trepa_colinas(int sol[], int *mat, int vert, int num_iter, int *benef, int r
 	free(nova_sol);
 	return custo;
 }
-//
-// int recristalizacao_simulada(int sol[], int *mat, int vert)
-// {
-// 	int *nova_sol, custo, custo_viz, i,k;
-//
-// 	float t_max, t_min, farref, t, itera =0;
-// 	k=5;
-// 	t_max=100;
-// 	t_min = 5;
-// 	farref = 0.99;
-//
-// 	nova_sol = malloc(sizeof(int)*vert);
-// 	if(nova_sol == NULL)
-// 	{
-// 		printf("Erro na alocacao de memoria");
-// 		exit(1);
-// 	}
-// 	t=t_max;
-// 	while (t>t_min)
-// 	{
-// 		custo = calcula_fit(sol, mat, vert);
-// 		for(i=0; i<k; i++)
-// 		{
-// 			// Gera vizinho1 - teste da primeira vizinhaça
-// 			gera_vizinho(sol, nova_sol, vert);
-//
-// 			//Gera vizinho2 - teste da segunga vizinhaça
-// 			//gera_vizinho2(sol, nova_sol, vert);
-//
-// 			// Avalia vizinho
-// 			custo_viz = calcula_fit(nova_sol, mat, vert);
-// 			// Aceita vizinho se o custo diminuir (problema de minimizacao)
-// 			//if(custo_viz < custo)
-// 			if(custo_viz <= custo) //o igual permite o algoritmo evitar planaltos
-// 			{
-// 				substitui(sol, nova_sol, vert);
-// 				custo = custo_viz;
-// 			}
-// 			//Se a solução for pior aceitamos a solução pior, na expectativa
-// 			else
-// 			{
-// 				if (rand_01()<= exp((custo-custo_viz)/t))//tem que ser uma probabilidade baixa para não aceitar muitas vezes e não tornar o algoritmo trepa colina completamente aleatorio na procura da solução ótima
-// 				{
-// 					substitui(sol, nova_sol, vert);
-// 					custo = custo_viz;
-//
-// 				}
-// 			}
-// 			itera++;
-// 		}
-// 		t = t* farref;
-// 	}
-// 	printf("Iterações: %f", itera);
-// 	// Avalia solucao inicial
-// 	custo = calcula_fit(sol, mat, vert);
-//
-// 	free(nova_sol);
-// 	return custo;
-// }
+
+// Recristalizacao simulada
+int recristalizacao_simulada(int sol[], int *mat, int vert, float t_max, float t_min, float farref, int k, int *benef, int reparacao, int vizinhanca, int aceita_iguais, int *invalidas, int *iteracoes)
+{
+	int *nova_sol, custo, custo_viz, i;
+	float t;
+
+	nova_sol = malloc(sizeof(int)*vert);
+	if(nova_sol == NULL)
+	{
+		printf("Erro na alocacao de memoria");
+		exit(1);
+	}
+
+	// Inicializa os contadores a 0
+	*invalidas = 0;
+	*iteracoes = 0;
+
+	if(reparacao) // verifica se a reparação foi ativada
+		repara_sol(sol, mat, benef, vert);
+
+	t = t_max;
+
+	while(t > t_min) // a cada iteração, o t fica cada vez mais baixo
+	{
+		custo = calcula_fit(sol, mat, benef, vert);
+		for(i = 0; i < k; i++)
+		{
+			if(vizinhanca == 1) // se a vizinhança for 1, vai criar o vizinho1
+				gera_vizinho(sol, nova_sol, vert);
+
+			else // se for != 1, vai criar o vizinho2
+				gera_vizinho2(sol, nova_sol, vert);
+
+			if(conta_violacoes(nova_sol, mat, vert) > 0) // vai contar quantas vilações (incompatibilidades) existem
+				(*invalidas)++;
+
+			if(reparacao)
+				repara_sol(nova_sol, mat, benef, vert);
+
+			custo_viz = calcula_fit(nova_sol, mat, benef, vert);
+
+
+			// aceita se o custo_viz > custo ou se aceita_iguais = 1 && custo_viz == custo
+			if(custo_viz > custo || (aceita_iguais && custo_viz == custo)) 
+			{
+				substitui(sol, nova_sol, vert);
+				custo = custo_viz;
+			}
+
+			else // senão, o vizinho pior vai a "sorteio" para ver se entra ou não
+			{
+				if(custo_viz < custo && rand_01() <= exp((custo_viz - custo) / t))
+				{
+					substitui(sol, nova_sol, vert);
+					custo = custo_viz;
+				}
+			}
+			(*iteracoes)++;
+		}
+		t = t * farref;
+	}
+	custo = calcula_fit(sol, mat, benef, vert);
+
+	free(nova_sol);
+	return custo;
+}
