@@ -3,7 +3,7 @@
 #include <string.h>
 #include "algoritmo.h"
 #include "utils.h"
-#include "time.h"
+#include <time.h>
 #include <math.h>
 
 #include "funcao.h"
@@ -56,6 +56,12 @@ int main(int argc, char *argv[])
         //Escolha com reparação ou penalização
         int reparacao = 0; // 1 com reparação, 0 com penalização
 
+        // Parametros da recristalizacao simulada (k_temp: iteracoes por temperatura)
+        int     k_temp=5, iteracoes=0;
+        float   t_max=100, t_min=5, farref=0.99;
+        // Total de vizinhos gerados em todas as execucoes (denominador da % de invalidos)
+        double  total_geradas=0;
+
 
         // Escolha do algoritmo
         opcao = menu();
@@ -90,8 +96,23 @@ int main(int argc, char *argv[])
                 reparacao = atoi(argv[6]);
         if(argc >= 8)
                 aceita_iguais = atoi(argv[7]);
+        // Parametros opcionais da recristalizacao simulada
+        if(argc >= 9)
+                t_max = atof(argv[8]);
+        if(argc >= 10)
+                t_min = atof(argv[9]);
+        if(argc >= 11)
+                farref = atof(argv[10]);
+        if(argc >= 12)
+                k_temp = atoi(argv[11]);
         if(runs <= 0 || num_iter <= 0)    // substitui o if(runs <= 0)
                 return 0;
+        // Sem estas condicoes o ciclo da temperatura nao corre ou nao termina
+        if(opcao == 2 && (t_min <= 0 || t_max <= t_min || farref <= 0 || farref >= 1 || k_temp <= 0))
+        {
+                printf("Parametros da recristalizacao invalidos\n");
+                return 0;
+        }
 
         // Le a instancia: preenche a matriz de incompatibilidades e o vetor de beneficios
         grafo = init_dados(nome_fich, &vert, &pares, &benef);
@@ -123,7 +144,14 @@ int main(int argc, char *argv[])
                 switch(opcao)
                 {
                         case 1:
-                        beneficio = trepa_colinas(sol, grafo, vert, num_iter, benef,reparacao, vizinhanca, aceita_iguais, &invalidas);                                break;
+                                // Trepa colinas
+                                beneficio = trepa_colinas(sol, grafo, vert, num_iter, benef, reparacao, vizinhanca, aceita_iguais, &invalidas);
+                                iteracoes = num_iter;
+                                break;
+                        case 2:
+                                // Recristalizacao simulada
+                                beneficio = recristalizacao_simulada(sol, grafo, vert, t_max, t_min, farref, k_temp, benef, reparacao, vizinhanca, aceita_iguais, &invalidas, &iteracoes);
+                                break;
                         default:
                                 printf("\nAlgoritmo ainda por implementar\n");
                                 free(grafo);
@@ -137,6 +165,7 @@ int main(int argc, char *argv[])
                 escreve_sol(sol, vert);
                 printf("Beneficio final: %d  Pares violados: %d\n", beneficio, conta_violacoes(sol, grafo, vert));
                 total_invalidas += invalidas;
+                total_geradas += iteracoes;
                 // So as solucoes finais validas entram nas estatisticas
                 if(conta_violacoes(sol, grafo, vert) == 0)
                 {
@@ -152,7 +181,8 @@ int main(int argc, char *argv[])
         }
         // Escreve resultados globais
         printf("\n\nSolucoes finais validas: %d de %d", validas, runs);
-        printf("\nVizinhos invalidos gerados: %.2f%%", 100.0 * total_invalidas / ((double)runs * num_iter));
+        printf("\nVizinhos invalidos gerados: %.2f%%", 100.0 * total_invalidas / total_geradas);
+        printf("\nIteracoes por execucao: %d", iteracoes);
         if(validas > 0)
         {
                 media = soma / validas;
