@@ -103,3 +103,13 @@ float rand_01()
 {
 	return ((float)rand())/RAND_MAX;
 }
+
+int flip()
+{
+	if((((float)rand()) / RAND_MAX) < 0.5){
+		return 0;
+	}
+	else {
+		return 1;
+	}
+}

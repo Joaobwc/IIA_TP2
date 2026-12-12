@@ -82,3 +82,26 @@ void repara_sol(int a[], int *mat, int *benef, int vert)
 			a[pior]=0;
 	} while(pior != -1);
 }
+
+
+// Avalia toda a populacao e devolve o numero de individuos invalidos gerados (antes de reparar)
+int evaluate(pchrom pop, struct info d, int *mat, int *benef)
+{
+    int i, inv = 0;
+
+    for (i = 0; i < d.popsize; i++)
+    {
+        // Conta violacoes antes da reparacao
+        if (conta_violacoes(pop[i].p, mat, d.numGenes) > 0)
+            inv++;
+
+        // Repara a solucao se a opcao estiver ativa
+        if (d.reparacao == 1)
+            repara_sol(pop[i].p, mat, benef, d.numGenes);
+
+        // Calcula fitness e estado de validade final
+        pop[i].fitness = calcula_fit(pop[i].p, mat, benef, d.numGenes);
+        pop[i].valido = (conta_violacoes(pop[i].p, mat, d.numGenes) == 0) ? 1 : 0;
+    }
+    return inv;
+}
