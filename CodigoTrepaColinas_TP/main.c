@@ -75,6 +75,12 @@ int main(int argc, char *argv[])
         int iter_exec; // guarda as iteracoes de uma execucao
         double total_iter = 0; // acumula o total de iteracoes de todas as execucoes
 
+        // Pesquisa local usada nos Hibridos (valores por omissao)
+        int pl_metodo = 1; // 1 = Trepa-Colinas, 2 = Recristalizacao Simulada
+        int pl_iter = 100; // iteracoes do Trepa-Colinas dentro dos hibridos
+        int iter_pl = 0;   // iteracoes gastas na pesquisa local numa execucao
+        chrom candidato;   // resultado da pesquisa local no Hibrido 2
+
         //Escolha com reparação ou penalização
         int reparacao = 0; // 1 com reparação, 0 com penalização
 
@@ -138,6 +144,11 @@ int main(int argc, char *argv[])
                 farref = atof(argv[18]);
         if(argc >= 20)
                 k_sa = atoi(argv[19]);
+        // Pesquisa local dos Hibridos (argumentos 20 e 21)
+        if(argc >= 21)
+                pl_metodo = atoi(argv[20]);
+        if(argc >= 22)
+                pl_iter = atoi(argv[21]);
 
         EA_param.reparacao = reparacao;
 
@@ -153,8 +164,15 @@ int main(int argc, char *argv[])
                 printf("Parametros do algoritmo genetico invalidos\n");
                 return 0;
         }
-        // Validacao dos parametros da Recristalizacao Simulada (opcao 2)
-        if(opcao == 2 && (t_min <= 0 || t_max <= t_min || farref <= 0 || farref >= 1 || k_sa <= 0))
+        // Validacao da pesquisa local dos Hibridos (opcoes 4 e 5)
+        if(opcao >= 4 && ((pl_metodo != 1 && pl_metodo != 2) || pl_iter <= 0))
+        {
+                printf("Parametros da pesquisa local dos hibridos invalidos\n");
+                return 0;
+        }
+        // Validacao dos parametros da Recristalizacao Simulada (opcao 2 ou hibridos que a usam)
+        if((opcao == 2 || (opcao >= 4 && pl_metodo == 2)) &&
+           (t_min <= 0 || t_max <= t_min || farref <= 0 || farref >= 1 || k_sa <= 0))
         {
                 printf("Parametros da recristalizacao invalidos\n");
                 return 0;
@@ -216,20 +234,28 @@ int main(int argc, char *argv[])
                         case 4: // Algoritmo Hibrido 1: Pesquisa local na populacao inicial
                         case 5: // Algoritmo Hibrido 2: em cada geracao, pesquisa local na melhor solucao encontrada
                                 invalidas = 0;
+                                iter_pl = 0;
 
                                 pop = init_pop(EA_param);
                                 invalidas += evaluate(pop, EA_param, grafo, benef);
                                 total_iter += EA_param.popsize;
 
-                                // HIBRIDO 1: refina a populacao inicial com Trepa-Colinas
+                                // HIBRIDO 1: refina a populacao inicial com a pesquisa local escolhida
                                 if (opcao == 4)
                                 {
                                         for (i = 0; i < EA_param.popsize; i++)
                                         {
-                                                pop[i].fitness = trepa_colinas(pop[i].p, grafo, vert, 100, benef, reparacao, vizinhanca, aceita_iguais, &inv_pl);
+                                                if (pl_metodo == 1)
+                                                {
+                                                        pop[i].fitness = trepa_colinas(pop[i].p, grafo, vert, pl_iter, benef, reparacao, vizinhanca, aceita_iguais, &inv_pl);
+                                                        iter_exec = pl_iter;
+                                                }
+                                                else
+                                                        pop[i].fitness = recristalizacao_simulada(pop[i].p, grafo, vert, t_max, t_min, farref, k_sa, benef, reparacao, vizinhanca, aceita_iguais, &inv_pl, &iter_exec);
                                                 pop[i].valido = (conta_violacoes(pop[i].p, grafo, vert) == 0) ? 1 : 0;
                                                 invalidas += inv_pl;
-                                                total_iter += 100;
+                                                iter_pl += iter_exec;
+                                                total_iter += iter_exec;
                                         }
                                         
                                 }
@@ -258,15 +284,26 @@ int main(int argc, char *argv[])
 
                                         best_run = get_best(pop, EA_param, best_run);
 
-                                        // HIBRIDO 2: em cada geracao, refina com Trepa-Colinas a melhor solucao valida encontrada
+                                        // HIBRIDO 2: em cada geracao, refina com a pesquisa local a melhor solucao valida encontrada
                                         // ate ao momento (nao a melhor da geracao) e coloca-a no lugar do pior individuo.
                                         // Enquanto nao houver nenhuma valida, refina o primeiro individuo da populacao inicial.
                                         if (opcao == 5)
                                         {
-                                                best_run.fitness = trepa_colinas(best_run.p, grafo, vert, 100, benef, reparacao, vizinhanca, aceita_iguais, &inv_pl);
-                                                best_run.valido = (conta_violacoes(best_run.p, grafo, vert) == 0) ? 1 : 0;
-                                                total_iter += 100;
+                                                candidato = best_run;
+                                                if (pl_metodo == 1)
+                                                {
+                                                        candidato.fitness = trepa_colinas(candidato.p, grafo, vert, pl_iter, benef, reparacao, vizinhanca, aceita_iguais, &inv_pl);
+                                                        iter_exec = pl_iter;
+                                                }
+                                                else
+                                                        candidato.fitness = recristalizacao_simulada(candidato.p, grafo, vert, t_max, t_min, farref, k_sa, benef, reparacao, vizinhanca, aceita_iguais, &inv_pl, &iter_exec);
+                                                candidato.valido = (conta_violacoes(candidato.p, grafo, vert) == 0) ? 1 : 0;
+                                                iter_pl += iter_exec;
+                                                total_iter += iter_exec;
                                                 invalidas += inv_pl;
+                                                // A Recristalizacao pode devolver uma solucao pior: so substitui se nao piorar
+                                                if (best_run.valido == 0 || (candidato.valido == 1 && candidato.fitness >= best_run.fitness))
+                                                        best_run = candidato;
                                                 pior_idx = 0;
 
                                                 for (i = 1; i < EA_param.popsize; i++)
@@ -311,9 +348,7 @@ int main(int argc, char *argv[])
                 }
 
                 if (opcao == 1) iter_exec = num_iter;
-                else if (opcao == 3) iter_exec = EA_param.popsize * (EA_param.numGenerations + 1);
-                else if (opcao == 4) iter_exec = EA_param.popsize * (EA_param.numGenerations + 1) + EA_param.popsize * 100;
-                else if (opcao == 5) iter_exec = EA_param.popsize * (EA_param.numGenerations + 1) + EA_param.numGenerations * 100;
+                else if (opcao >= 3) iter_exec = EA_param.popsize * (EA_param.numGenerations + 1) + iter_pl; // iter_pl = 0 no AG
 
                 if (f_csv != NULL)
                         fprintf(f_csv, "%s;%d;%d;%u;%d;%d;%.2f\n",
