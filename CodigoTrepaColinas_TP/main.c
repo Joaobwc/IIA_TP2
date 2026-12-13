@@ -129,7 +129,15 @@ int main(int argc, char *argv[])
                 EA_param.recomb_metodo = atoi(argv[14]);
         if(argc >= 16) 
                 EA_param.mut_metodo = atoi(argv[15]);
-
+        // Parametros da Recristalizacao Simulada (a partir do argumento 16)
+        if(argc >= 17)
+                t_max = atof(argv[16]);
+        if(argc >= 18)
+                t_min = atof(argv[17]);
+        if(argc >= 19)
+                farref = atof(argv[18]);
+        if(argc >= 20)
+                k_sa = atoi(argv[19]);
 
         EA_param.reparacao = reparacao;
 
@@ -143,6 +151,12 @@ int main(int argc, char *argv[])
                           (EA_param.mut_metodo != 1 && EA_param.mut_metodo != 2)))
         {
                 printf("Parametros do algoritmo genetico invalidos\n");
+                return 0;
+        }
+        // Validacao dos parametros da Recristalizacao Simulada (opcao 2)
+        if(opcao == 2 && (t_min <= 0 || t_max <= t_min || farref <= 0 || farref >= 1 || k_sa <= 0))
+        {
+                printf("Parametros da recristalizacao invalidos\n");
                 return 0;
         }
         if(runs <= 0 || num_iter <= 0)    // substitui o if(runs <= 0)
@@ -200,7 +214,7 @@ int main(int argc, char *argv[])
                                 break;
                         case 3: // Algoritmo Genetico
                         case 4: // Algoritmo Hibrido 1: Pesquisa local na populacao inicial
-                        case 5: // Algoritmo Hibrido 2: Pesquisa local no melhor de cada geracao
+                        case 5: // Algoritmo Hibrido 2: em cada geracao, pesquisa local na melhor solucao encontrada
                                 invalidas = 0;
 
                                 pop = init_pop(EA_param);
@@ -244,7 +258,9 @@ int main(int argc, char *argv[])
 
                                         best_run = get_best(pop, EA_param, best_run);
 
-                                        // HIBRIDO 2: refina o melhor individuo da geracao e reintroduz na populacao
+                                        // HIBRIDO 2: em cada geracao, refina com Trepa-Colinas a melhor solucao valida encontrada
+                                        // ate ao momento (nao a melhor da geracao) e coloca-a no lugar do pior individuo.
+                                        // Enquanto nao houver nenhuma valida, refina o primeiro individuo da populacao inicial.
                                         if (opcao == 5)
                                         {
                                                 best_run.fitness = trepa_colinas(best_run.p, grafo, vert, 100, benef, reparacao, vizinhanca, aceita_iguais, &inv_pl);
